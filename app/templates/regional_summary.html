@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+  body {
+    background-color: #f9fafb;
+    font-family: 'Segoe UI', sans-serif;
+  }
+  .container {
+    max-width: 1100px;
+    margin: 40px auto;
+    padding: 20px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  }
+  h2 {
+    text-align: center;
+    color: #2e7d32;
+    margin-bottom: 25px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+  th, td {
+    border: 1px solid #ddd;
+    text-align: center;
+    padding: 10px;
+  }
+  th {
+    background: #4caf50;
+    color: white;
+  }
+  tr:nth-child(even) {
+    background-color: #f2f2f2;
+  }
+  .chart-container {
+    margin-top: 40px;
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+  }
+</style>
+
+<div class="container">
+  <h2>🌍 Региональный сводный анализ</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Регион</th>
+        <th>💰 Средняя цена</th>
+        <th>📦 Продажи</th>
+        <th>🌦 Температура</th>
+        <th>🚛 Транспорт</th>
+        <th>⛽ Топливо</th>
+        <th>💵 Курс USD/KGS</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in summary %}
+      <tr>
+        <td>{{ row.region_name }}</td>
+        <td>{{ "%.2f"|format(row.avg_price_value or 0) }}</td>
+        <td>{{ "%.2f"|format(row.avg_units_sold or 0) }}</td>
+        <td>{{ "%.1f"|format(row.avg_temperature or 0) }}</td>
+        <td>{{ "%.2f"|format(row.avg_transport_cost or 0) }}</td>
+        <td>{{ "%.2f"|format(row.avg_fuel_cost or 0) }}</td>
+        <td>{{ "%.2f"|format(row.avg_usd_kg_rate or 0) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="chart-container">
+    <h3 style="text-align:center;">📈 Средняя цена и продажи по регионам</h3>
+    <canvas id="regionChart" height="120"></canvas>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const labels = [{% for row in summary %}"{{ row.region_name }}",{% endfor %}];
+  const prices = [{% for row in summary %}{{ row.avg_price_value }},{% endfor %}];
+  const sales = [{% for row in summary %}{{ row.avg_units_sold }},{% endfor %}];
+
+  const ctx = document.getElementById('regionChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '💰 Средняя цена',
+          data: prices,
+          backgroundColor: 'rgba(76, 175, 80, 0.6)'
+        },
+        {
+          label: '📦 Продажи',
+          data: sales,
+          backgroundColor: 'rgba(33, 150, 243, 0.6)'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: { beginAtZero: true }
+      },
+      plugins: {
+        legend: { position: 'top' }
+      }
+    }
+  });
+</script>
+
+{% endblock %}

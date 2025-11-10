@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AgroMarket Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body { font-family: "Poppins", sans-serif; background: #f5f6fa; margin: 0; }
+        header { background: #006b3f; color: white; padding: 10px 30px; }
+        header h2 { margin: 0; font-size: 24px; }
+        main { padding: 30px; }
+
+        /* KPI Cards */
+        .kpi-container {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        .kpi-card {
+            flex: 1;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .kpi-card h3 { margin: 0; font-size: 20px; color: #555; }
+        .kpi-card p { margin-top: 8px; font-size: 26px; font-weight: bold; color: #006b3f; }
+
+        /* Charts */
+        .chart {
+            margin-top: 40px;
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h2>AgroMarket Analytics Dashboard</h2>
+</header>
+<h2>📊 Средняя цена по регионам</h2>
+<canvas id="chart_region" width="400" height="200"></canvas>
+
+<h2>🌦 Влияние погоды на цену</h2>
+<canvas id="chart_weather" width="400" height="200"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="/static/js/charts.js"></script>
+
+<main>
+    <!-- KPI Section -->
+    <div class="kpi-container">
+        <div class="kpi-card">
+            <h3>📍 Regions</h3>
+            <p>{{ region_data|length }}</p>
+        </div>
+        <div class="kpi-card">
+            <h3>🌾 Weather Records</h3>
+            <p>{{ weather_data|length }}</p>
+        </div>
+        <div class="kpi-card">
+            <h3>📅 Last Updated</h3>
+            <p>{{ last_updated or "Today" }}</p>
+        </div>
+    </div>
+
+    <!-- Analytics Section -->
+    <section class="analytics">
+        <h2>🌦 Weather & Price Impact Analytics</h2>
+        <p>Анализ зависимости средней цены от температуры по регионам</p>
+
+        <div class="kpi-container">
+            <div class="kpi-card">
+                <h3>📈 Средняя цена (₸)</h3>
+                <p id="kpi-price">—</p>
+            </div>
+            <div class="kpi-card">
+                <h3>🌡 Средняя температура (°C)</h3>
+                <p id="kpi-temp">—</p>
+            </div>
+            <div class="kpi-card">
+                <h3>☔ Средние осадки (мм)</h3>
+                <p id="kpi-rain">—</p>
+            </div>
+        </div>
+
+        <div class="chart">
+            <h3>📊 Temperature vs Price Over Time</h3>
+            <div id="weatherImpactChart"></div>
+        </div>
+
+        <div class="chart">
+            <h3>💬 Корреляция: Температура ↔ Цена</h3>
+            <div id="scatterChart"></div>
+        </div>
+    </section>
+
+    <!-- General Charts -->
+    <div class="chart">
+        <h3>📊 Average Price by Region</h3>
+        <div id="regionChart"></div>
+    </div>
+
+    <div class="chart">
+        <h3>💹 Average Price by Category</h3>
+        <div id="categoryChart"></div>
+    </div>
+
+    <div class="chart">
+        <h3>🕒 Price Trend Over Time</h3>
+        <div id="trendChart"></div>
+    </div>
+</main>
+
+<script>
+    const regionData = {{ region_data | tojson }};
+    const weatherData = {{ weather_data | tojson }};
+    const trendData = {{ trend_data | tojson }};
+
+    // --- Region Chart ---
+    Plotly.newPlot("regionChart", [{
+        x: regionData.map(r => r.region_name),
+        y: regionData.map(r => r.avg_price),
+        type: "bar",
+        marker: { color: "#3cb371" }
+    }], { title: "Average Price by Region", margin: { t: 40 } });
+
+    // --- Category Mock Chart ---
+    const categories = ["Fruits", "Vegetables", "Grains"];
+    const catPrices = [120, 95, 70];
+    Plotly.newPlot("categoryChart", [{
+        x: categories, y: catPrices, type: "bar",
+        marker: { color: "#8cc63f" }
+    }], { title: "Average Price by Category", margin: { t: 40 } });
+
+    // --- Weather vs Price Scatter ---
+    Plotly.newPlot("weatherImpactChart", [{
+        x: weatherData.map(w => w.avg_temp),
+        y: weatherData.map(w => w.avg_price),
+        mode: "markers+lines",
+        marker: { size: 8, color: "#009688" }
+    }], { title: "Temperature vs Price", xaxis: { title: "Temperature (°C)" }, yaxis: { title: "Average Price (₸)" } });
+
+    // --- Scatter correlation chart ---
+    Plotly.newPlot("scatterChart", [{
+        x: weatherData.map(w => w.avg_temp),
+        y: weatherData.map(w => w.avg_price),
+        mode: "markers",
+        type: "scatter",
+        marker: { size: 10, color: "#ff9800" }
+    }], { title: "Correlation: Temperature ↔ Price", xaxis: { title: "Temp (°C)" }, yaxis: { title: "Avg Price" } });
+
+    // --- Trend Chart ---
+    Plotly.newPlot("trendChart", [{
+        x: trendData.map(t => t.price_date),
+        y: trendData.map(t => t.avg_price),
+        mode: "lines+markers",
+        line: { color: "#ff6600", width: 3 },
+        marker: { size: 6 }
+    }], { title: "Price Trend Over Time", xaxis: { title: "Date" }, yaxis: { title: "Avg Price" } });
+
+    // --- KPI from weather data ---
+    if (weatherData.length > 0) {
+        const avg = arr => arr.reduce((a,b)=>a+b,0)/arr.length;
+        document.getElementById("kpi-price").textContent = avg(weatherData.map(w => w.avg_price)).toFixed(2);
+        document.getElementById("kpi-temp").textContent = avg(weatherData.map(w => w.avg_temp)).toFixed(1);
+        document.getElementById("kpi-rain").textContent = avg(weatherData.map(w => w.avg_rainfall)).toFixed(1);
+    }
+</script>
+</body>
+</html>

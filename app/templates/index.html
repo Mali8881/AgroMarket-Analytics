@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AgroMarket Analytics</title>
+    <link rel="stylesheet" href="/static/style.css">
+
+    <!-- Chart.js подключаем ПЕРЕД твоим скриптом -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <script src="/static/script.js" defer></script>
+</head>
+
+<body>
+<header>
+    <h2>AgroMarket</h2>
+    <nav>
+        <a href="/" class="active">Home</a>
+        <a href="/forecast">Forecast</a>
+        <a href="#">Weather</a>
+        <a href="#">Data</a>
+        <a href="#">About</a>
+    </nav>
+</header>
+
+<main>
+    <section class="hero">
+        <h1>AgroMarket Analytics</h1>
+        <p>Big Data-Driven Agricultural Price Forecasting and Visualization for Kyrgyzstan</p>
+
+        <div class="stats">
+            <div class="card">
+                <p>Last Updated</p>
+                <h3>{{ last_updated }}</h3>
+            </div>
+            <div class="card">
+                <p>Tracked Products</p>
+                <h3>{{ products_count }}</h3>
+            </div>
+            <div class="card">
+                <p>Regions</p>
+                <h3>{{ regions_count }}</h3>
+            </div>
+            <div class="card">
+                <p>Categories</p>
+                <h3>{{ categories_count }}</h3>
+            </div>
+        </div>
+    </section>
+
+    <!-- ====== ГРАФИКИ ====== -->
+    <section class="charts">
+        <h2>📊 Price Analytics Dashboard</h2>
+
+        <div class="chart-container">
+            <h3>Average Price by Region</h3>
+            <canvas id="regionChart"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <h3>Average Price by Category</h3>
+            <canvas id="categoryChart"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <h3>Average Price by Weather & Region</h3>
+            <canvas id="weatherChart"></canvas>
+        </div>
+    </section>
+
+    <footer>
+        <p>© 2025 AgroMarket Analytics | Data source: DW schema (Greenplum/PostgreSQL)</p>
+    </footer>
+</main>
+
+<!-- ====== Chart.js Scripts ====== -->
+<script>
+    // Получаем данные из FastAPI
+    const regionData = {{ region_prices | tojson | safe }};
+    const categoryData = {{ category_prices | tojson | safe }};
+    const weatherData = {{ weather_prices | tojson | safe }};
+
+    console.log("regionData:", regionData);
+    console.log("categoryData:", categoryData);
+    console.log("weatherData:", weatherData);
+
+    // --- 1️⃣ REGION ---
+    if (regionData.length > 0) {
+        new Chart(document.getElementById('regionChart'), {
+            type: 'bar',
+            data: {
+                labels: regionData.map(r => r.region_name || r.region_id || "Region"),
+                datasets: [{
+                    label: 'Avg Price',
+                    data: regionData.map(r => r.avg_price),
+                    backgroundColor: '#36a2eb'
+                }]
+            },
+            options: { responsive: true }
+        });
+    }
+
+    // --- 2️⃣ CATEGORY ---
+    if (categoryData.length > 0) {
+        new Chart(document.getElementById('categoryChart'), {
+            type: 'pie',
+            data: {
+                labels: categoryData.map(c => c.category_name || c.category_id),
+                datasets: [{
+                    label: 'Avg Price',
+                    data: categoryData.map(c => c.avg_price),
+                    backgroundColor: ['#4CAF50', '#FF9800', '#2196F3', '#E91E63']
+                }]
+            }
+        });
+    }
+
+    // --- 3️⃣ WEATHER ---
+    if (weatherData.length > 0) {
+        new Chart(document.getElementById('weatherChart'), {
+            type: 'line',
+            data: {
+                labels: weatherData.map(w => w.region_id),
+                datasets: [{
+                    label: 'Avg Price',
+                    data: weatherData.map(w => w.avg_price),
+                    borderColor: '#FF5722',
+                    tension: 0.3,
+                    fill: false
+                }]
+            }
+        });
+    }
+</script>
+
+<!-- 🔄 Кнопка для обновления -->
+<button id="updateBtn" onclick="runETL()">🔄 Обновить данные</button>
+
+<!-- 🟩 Оповещение -->
+<div id="etlStatus" style="margin-top:10px; display:none; padding:8px; border-radius:6px;"></div>
+
+<script>
+async function runETL() {
+    const statusBox = document.getElementById("etlStatus");
+    const button = document.getElementById("updateBtn");
+
+    // визуально показываем "идёт загрузка"
+    button.disabled = true;
+    statusBox.style.display = "block";
+    statusBox.style.background = "#ffe599";
+    statusBox.style.color = "#333";
+    statusBox.innerText = "⏳ Обновление данных...";
+
+    try {
+        const response = await fetch('/run_etl');
+        const data = await response.json();
+
+        // если всё запущено
+        statusBox.style.background = "#b6d7a8";
+        statusBox.style.color = "#0b3d0b";
+        statusBox.innerText = "✅ " + data.message;
+    } catch (err) {
+        // если ошибка
+        statusBox.style.background = "#ea9999";
+        statusBox.style.color = "#3b0000";
+        statusBox.innerText = "❌ Ошибка при запуске ETL!";
+    } finally {
+        button.disabled = false;
+        setTimeout(() => {
+            statusBox.style.display = "none";
+        }, 6000); // через 6 секунд исчезает
+    }
+}
+</script>
+
+</body>
+</html>

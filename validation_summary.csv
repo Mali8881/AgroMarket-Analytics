@@ -1,0 +1,5 @@
+dataset,start_rows,end_rows,duplicates_removed,outliers_removed,cleaned_rows
+demand_data,100,100,0,0,0
+logistics_data,2135,2135,0,0,0
+market_prices,3,3,0,0,0
+weather_data,1,1,0,0,0

@@ -1,0 +1,14 @@
+2025-11-10 10:59:21,005 - INFO - \U0001f9f9 Validation started for weather_data (7 rows)
+2025-11-10 10:59:21,057 - INFO - \u2705 Validation completed for weather_data: 7 clean rows.
+2025-11-10 11:01:55,254 - INFO - \U0001f9f9 Validation started for weather_data (1 rows)
+2025-11-10 11:01:55,266 - INFO - \u2705 Validation completed for weather_data: 1 clean rows.
+2025-11-10 11:47:38,079 - INFO - \U0001f9f9 Validation started for logistics_data (2 rows)
+2025-11-10 11:47:38,092 - INFO - \u2705 Validation completed for logistics_data: 2 clean rows.
+2025-11-10 11:49:36,465 - INFO - \U0001f9f9 Validation started for logistics_data (2 rows)
+2025-11-10 11:49:36,484 - INFO - \u2705 Validation completed for logistics_data: 2 clean rows.
+2025-11-10 11:53:58,887 - INFO - \U0001f9f9 Validation started for logistics_data (2 rows)
+2025-11-10 11:53:58,898 - INFO - \u2705 Validation completed for logistics_data: 2 clean rows.
+2025-11-10 11:56:53,345 - INFO - \U0001f9f9 Validation started for logistics_data (2 rows)
+2025-11-10 11:56:53,355 - INFO - \u2705 Validation completed for logistics_data: 2 clean rows.
+2025-11-10 11:58:36,041 - INFO - \U0001f9f9 Validation started for sales_data (2 rows)
+2025-11-10 11:58:36,057 - INFO - \u2705 Validation completed for sales_data: 2 clean rows.

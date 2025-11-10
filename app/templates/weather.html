@@ -1,0 +1,411 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+  body {
+    background-color: #f9fafb;
+    font-family: 'Segoe UI', sans-serif;
+  }
+  .dashboard-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 30px 20px;
+  }
+  .filters {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 25px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+  .filters label {
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 5px;
+    display: block;
+  }
+  .filters select, .filters input {
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .filters button {
+    padding: 8px 20px;
+    background: #1976d2;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.3s;
+  }
+  .filters button:hover {
+    background: #1565c0;
+  }
+  .chart-box {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    margin-bottom: 30px;
+  }
+  .chart-box h3 {
+    text-align: center;
+    color: #1976d2;
+    margin-bottom: 20px;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+  }
+  .stat-card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    text-align: center;
+  }
+  .stat-card h4 {
+    color: #666;
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+  .stat-card p {
+    font-size: 28px;
+    font-weight: bold;
+    color: #1976d2;
+    margin: 0;
+  }
+  .correlation-info {
+    background: #e3f2fd;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border-left: 4px solid #1976d2;
+  }
+  .table-container {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th, td {
+    padding: 12px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+  }
+  th {
+    background: #f5f5f5;
+    font-weight: 600;
+    color: #333;
+  }
+  tr:hover {
+    background: #f9f9f9;
+  }
+</style>
+
+<div class="dashboard-container">
+  <h1 style="text-align:center; color:#1976d2; margin-bottom:30px;">
+    🌦 Влияние погоды на цены
+  </h1>
+
+  <!-- Фильтры -->
+  <div class="filters">
+    <div>
+      <label for="region-select">Регион:</label>
+      <select id="region-select">
+        <option value="">Все регионы</option>
+      </select>
+    </div>
+    <div>
+      <label for="date-from">Дата от:</label>
+      <input type="date" id="date-from">
+    </div>
+    <div>
+      <label for="date-to">Дата до:</label>
+      <input type="date" id="date-to">
+    </div>
+    <button onclick="loadData()">🔍 Применить фильтры</button>
+    <button onclick="resetFilters()" style="background:#666;">🔄 Сбросить</button>
+  </div>
+
+  <!-- Статистика -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <h4>Средняя температура</h4>
+      <p id="avg-temp">—</p>
+    </div>
+    <div class="stat-card">
+      <h4>Средняя цена</h4>
+      <p id="avg-price">—</p>
+    </div>
+    <div class="stat-card">
+      <h4>Корреляция</h4>
+      <p id="correlation">—</p>
+    </div>
+    <div class="stat-card">
+      <h4>Количество записей</h4>
+      <p id="records-count">—</p>
+    </div>
+  </div>
+
+  <!-- Информация о корреляции -->
+  <div class="correlation-info">
+    <strong>📊 Интерпретация корреляции:</strong>
+    <ul style="margin:10px 0; padding-left:20px;">
+      <li><strong>Близко к +1:</strong> Чем выше температура, тем выше цена (прямая зависимость)</li>
+      <li><strong>Близко к -1:</strong> Чем выше температура, тем ниже цена (обратная зависимость)</li>
+      <li><strong>Близко к 0:</strong> Нет значимой связи между температурой и ценой</li>
+    </ul>
+  </div>
+
+  <!-- График температуры и цены -->
+  <div class="chart-box">
+    <h3>🌡️ Температура и средняя цена по датам</h3>
+    <canvas id="weatherPriceChart" height="80"></canvas>
+  </div>
+
+  <!-- График влияния погоды по регионам -->
+  <div class="chart-box">
+    <h3>📍 Влияние погоды на цены по регионам</h3>
+    <canvas id="regionWeatherChart" height="80"></canvas>
+  </div>
+
+  <!-- Таблица данных -->
+  <div class="table-container">
+    <h3 style="margin-bottom:15px;">📊 Детальные данные</h3>
+    <table id="data-table">
+      <thead>
+        <tr>
+          <th>Регион</th>
+          <th>Средняя температура (°C)</th>
+          <th>Средняя цена (KGS)</th>
+          <th>Корреляция</th>
+          <th>Количество записей</th>
+        </tr>
+      </thead>
+      <tbody id="table-body">
+        <tr><td colspan="5" style="text-align:center;">Загрузка данных...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+let weatherPriceChart = null;
+let regionWeatherChart = null;
+
+// Загрузка списка регионов
+async function loadRegions() {
+  try {
+    const res = await fetch('/api/weather_price_impact');
+    const data = await res.json();
+    const select = document.getElementById('region-select');
+    
+    if (data.weather_price_impact) {
+      const regions = [...new Set(data.weather_price_impact.map(item => item.region_name))];
+      regions.forEach(region => {
+        const option = document.createElement('option');
+        option.value = region;
+        option.textContent = region;
+        select.appendChild(option);
+      });
+    }
+  } catch (e) {
+    console.error('Ошибка загрузки регионов:', e);
+  }
+}
+
+// Загрузка данных
+async function loadData() {
+  try {
+    // Загрузка данных о влиянии погоды
+    const impactRes = await fetch('/api/weather_price_impact');
+    const impactData = await impactRes.json();
+    
+    // Загрузка данных по датам
+    const weatherRes = await fetch('/api/weather_prices');
+    const weatherData = await weatherRes.json();
+    
+    // Фильтрация по региону (если выбран)
+    const region = document.getElementById('region-select').value;
+    let filteredImpact = impactData.weather_price_impact || [];
+    if (region) {
+      filteredImpact = filteredImpact.filter(item => item.region_name === region);
+    }
+    
+    // Обновление таблицы
+    const tbody = document.getElementById('table-body');
+    if (filteredImpact.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Нет данных</td></tr>';
+      return;
+    }
+    
+    tbody.innerHTML = filteredImpact.map(item => `
+      <tr>
+        <td>${item.region_name || '—'}</td>
+        <td>${item.avg_temp ? item.avg_temp.toFixed(2) : '—'}</td>
+        <td>${item.avg_price ? item.avg_price.toFixed(2) : '—'}</td>
+        <td>${item.temp_price_correlation ? item.temp_price_correlation.toFixed(4) : '—'}</td>
+        <td>${item.records_count || 0}</td>
+      </tr>
+    `).join('');
+    
+    // Обновление статистики
+    if (filteredImpact.length > 0) {
+      const temps = filteredImpact.map(r => r.avg_temp).filter(t => t != null);
+      const prices = filteredImpact.map(r => r.avg_price).filter(p => p != null);
+      const correlations = filteredImpact.map(r => r.temp_price_correlation).filter(c => c != null);
+      
+      if (temps.length > 0) {
+        document.getElementById('avg-temp').textContent = 
+          (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(2) + '°C';
+      }
+      if (prices.length > 0) {
+        document.getElementById('avg-price').textContent = 
+          (prices.reduce((a, b) => a + b, 0) / prices.length).toFixed(2) + ' KGS';
+      }
+      if (correlations.length > 0) {
+        const avgCorr = correlations.reduce((a, b) => a + b, 0) / correlations.length;
+        document.getElementById('correlation').textContent = avgCorr.toFixed(4);
+      }
+      document.getElementById('records-count').textContent = 
+        filteredImpact.reduce((sum, r) => sum + (r.records_count || 0), 0);
+    }
+    
+    // График температуры и цены по датам
+    if (weatherData.weather_prices && weatherData.weather_prices.length > 0) {
+      const ctx1 = document.getElementById('weatherPriceChart').getContext('2d');
+      if (weatherPriceChart) weatherPriceChart.destroy();
+      
+      const labels = weatherData.weather_prices.map(r => r.weather_date || r.avg_temp);
+      const temps = weatherData.weather_prices.map(r => r.avg_temp || 0);
+      const prices = weatherData.weather_prices.map(r => r.avg_price || 0);
+      
+      weatherPriceChart = new Chart(ctx1, {
+        type: 'line',
+        data: {
+          labels: labels.slice(0, 30), // Показываем последние 30 записей
+          datasets: [
+            {
+              label: 'Температура (°C)',
+              data: temps.slice(0, 30),
+              borderColor: 'rgba(255, 152, 0, 1)',
+              backgroundColor: 'rgba(255, 152, 0, 0.1)',
+              yAxisID: 'y1',
+              tension: 0.3
+            },
+            {
+              label: 'Средняя цена (KGS)',
+              data: prices.slice(0, 30),
+              borderColor: 'rgba(46, 125, 50, 1)',
+              backgroundColor: 'rgba(46, 125, 50, 0.1)',
+              yAxisID: 'y2',
+              tension: 0.3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: true, position: 'top' }
+          },
+          scales: {
+            y1: {
+              type: 'linear',
+              position: 'left',
+              title: { display: true, text: 'Температура (°C)' }
+            },
+            y2: {
+              type: 'linear',
+              position: 'right',
+              title: { display: true, text: 'Цена (KGS)' },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+    }
+    
+    // График по регионам
+    if (filteredImpact.length > 0) {
+      const ctx2 = document.getElementById('regionWeatherChart').getContext('2d');
+      if (regionWeatherChart) regionWeatherChart.destroy();
+      
+      regionWeatherChart = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+          labels: filteredImpact.map(r => r.region_name),
+          datasets: [
+            {
+              label: 'Средняя температура (°C)',
+              data: filteredImpact.map(r => r.avg_temp || 0),
+              backgroundColor: 'rgba(255, 152, 0, 0.6)',
+              yAxisID: 'y1'
+            },
+            {
+              label: 'Средняя цена (KGS)',
+              data: filteredImpact.map(r => r.avg_price || 0),
+              backgroundColor: 'rgba(46, 125, 50, 0.6)',
+              yAxisID: 'y2'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: true, position: 'top' }
+          },
+          scales: {
+            y1: {
+              type: 'linear',
+              position: 'left',
+              title: { display: true, text: 'Температура (°C)' }
+            },
+            y2: {
+              type: 'linear',
+              position: 'right',
+              title: { display: true, text: 'Цена (KGS)' },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+    }
+    
+  } catch (e) {
+    console.error('Ошибка загрузки данных:', e);
+    document.getElementById('table-body').innerHTML = 
+      '<tr><td colspan="5" style="text-align:center; color:red;">Ошибка загрузки данных</td></tr>';
+  }
+}
+
+function resetFilters() {
+  document.getElementById('region-select').value = '';
+  document.getElementById('date-from').value = '';
+  document.getElementById('date-to').value = '';
+  loadData();
+}
+
+// Инициализация
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadRegions();
+  await loadData();
+});
+</script>
+
+{% endblock %}
+

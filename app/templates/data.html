@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+  body {
+    background-color: #f9fafb;
+    font-family: 'Segoe UI', sans-serif;
+  }
+  .dashboard-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 30px 20px;
+  }
+  .metrics {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-around;
+    margin-bottom: 30px;
+    gap: 20px;
+  }
+  .metric-card {
+    background: white;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.08);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    flex: 1 1 220px;
+    transition: 0.3s;
+  }
+  .metric-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.12);
+  }
+  .metric-card h3 {
+    font-size: 16px;
+    margin-bottom: 5px;
+    color: #2e7d32;
+  }
+  .metric-card p {
+    font-size: 24px;
+    font-weight: bold;
+    margin: 0;
+  }
+  .filters {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 20px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+  .chart-box {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    margin-bottom: 35px;
+  }
+</style>
+
+<div class="dashboard-container">
+  <h2 style="text-align:center; margin-bottom:20px;">📊 AgroMarket Analytics Dashboard</h2>
+
+  <!-- KPI блок -->
+  <div class="metrics">
+    <div class="metric-card">
+      <h3>💰 Средняя цена</h3>
+      <p id="avgPrice">—</p>
+    </div>
+    <div class="metric-card">
+      <h3>🌾 Количество продуктов</h3>
+      <p id="productCount">—</p>
+    </div>
+    <div class="metric-card">
+      <h3>🧭 Количество регионов</h3>
+      <p id="regionCount">—</p>
+    </div>
+    <div class="metric-card">
+      <h3>🌦 Средняя температура</h3>
+      <p id="avgTemp">—</p>
+    </div>
+  </div>
+
+  <!-- Фильтры -->
+  <div class="filters">
+    <div>
+      <label for="region-select">Регион:</label><br>
+      <select id="region-select">
+        <option value="">Все регионы</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="product-select">Продукт:</label><br>
+      <select id="product-select">
+        <option value="">Все продукты</option>
+      </select>
+    </div>
+
+    <button id="reset-btn" style="height:35px; background:#2e7d32; color:white; border:none; border-radius:6px; padding:0 15px;">
+      🔄 Сбросить
+    </button>
+
+    <button id="etl-btn" style="height:35px; background:#1565c0; color:white; border:none; border-radius:6px; padding:0 15px;">
+      ⚙️ Обновить данные (ETL)
+    </button>
+
+    <span id="status-text" style="margin-left:auto; font-size:14px; color:#555;"></span>
+  </div>
+
+  <!-- Графики -->
+  <div class="chart-box">
+    <h3 style="text-align:center;">💹 Средняя цена и продажи</h3>
+    <canvas id="priceChart" height="120"></canvas>
+  </div>
+
+  <div class="chart-box">
+    <h3 style="text-align:center;">🌦 Влияние температуры на цену</h3>
+    <canvas id="weatherChart" height="120"></canvas>
+  </div>
+
+  <div class="chart-box">
+    <h3 style="text-align:center;">📈 Динамика изменения цен</h3>
+    <canvas id="trendChart" height="120"></canvas>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let priceChart = null, trendChart = null;
+
+// 1️⃣ Загрузка фильтров
+async function loadFilters() {
+  const res = await fetch('/api/price_summary_filters');
+  const data = await res.json();
+
+  const regionSelect = document.getElementById('region-select');
+  const productSelect = document.getElementById('product-select');
+
+  data.regions.forEach(r => {
+    const opt = document.createElement('option');
+    opt.value = r;
+    opt.textContent = r;
+    regionSelect.appendChild(opt);
+  });
+
+  data.products.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p;
+    opt.textContent = p;
+    productSelect.appendChild(opt);
+  });
+
+  document.getElementById('productCount').textContent = data.products.length;
+  document.getElementById('regionCount').textContent = data.regions.length;
+}
+
+// 2️⃣ Основной график “Цена vs Продажи”
+async function loadChartData() {
+  const region = document.getElementById('region-select').value;
+  const product = document.getElementById('product-select').value;
+  const statusText = document.getElementById('status-text');
+
+  statusText.textContent = '⏳ Загружаем данные...';
+
+  const params = new URLSearchParams();
+  if (region) params.append('region', region);
+  if (product) params.append('product', product);
+
+  const res = await fetch('/api/price_summary?' + params.toString());
+  const data = await res.json();
+
+  if (data.status !== 'ok') {
+    statusText.textContent = '❌ Ошибка загрузки данных';
+    return;
+  }
+
+  const labels = data.rows.map(r => `${r.region_name} - ${r.product_name}`);
+  const prices = data.rows.map(r => r.avg_price);
+  const sales = data.rows.map(r => r.avg_sales);
+
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  if (priceChart) priceChart.destroy();
+
+  priceChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Средняя цена', data: prices, backgroundColor: 'rgba(46,125,50,0.6)' },
+        { label: 'Средние продажи', data: sales, backgroundColor: 'rgba(30,136,229,0.6)' }
+      ]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'top' } } }
+  });
+
+  // KPI
+  const avg = prices.length ? (prices.reduce((a,b)=>a+b,0)/prices.length).toFixed(2) : '—';
+  document.getElementById('avgPrice').textContent = avg + ' KGS';
+  statusText.textContent = `✅ Загружено записей: ${data.count}`;
+}
+
+// 3️⃣ Температура vs Цена
+async function loadWeatherChart() {
+  const res = await fetch('/api/weather_price');
+  const data = await res.json();
+  if (data.status !== 'ok' || data.count === 0) return;
+
+  const labels = data.rows.map(r => r.weather_date);
+  const temps = data.rows.map(r => r.avg_temp);
+  const prices = data.rows.map(r => r.avg_price);
+
+  const ctx = document.getElementById('weatherChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Температура (°C)', data: temps, borderColor: '#ff9800', yAxisID: 'y1', tension: 0.3 },
+        { label: 'Средняя цена', data: prices, borderColor: '#2e7d32', yAxisID: 'y2', tension: 0.3 }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y1: { type: 'linear', position: 'left', title: { text: 'Температура', display: true } },
+        y2: { type: 'linear', position: 'right', title: { text: 'Цена', display: true }, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  // KPI
+  const avgTemp = temps.length ? (temps.reduce((a,b)=>a+b,0)/temps.length).toFixed(1) : '—';
+  document.getElementById('avgTemp').textContent = avgTemp + '°C';
+}
+
+// 4️⃣ Динамика цен
+async function loadTrendChart() {
+  const res = await fetch('/api/weather_price_impact');
+  const data = await res.json();
+  if (!data.weather_price_impact?.length) return;
+
+  const labels = data.weather_price_impact.map(r => r.weather_date);
+  const values = data.weather_price_impact.map(r => r.avg_price);
+
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  if (trendChart) trendChart.destroy();
+
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'Изменение средней цены', data: values, borderColor: '#1976d2', fill: false }] },
+    options: { responsive: true }
+  });
+}
+
+// 5️⃣ Кнопка запуска ETL
+document.getElementById('etl-btn').addEventListener('click', async () => {
+  const status = document.getElementById('status-text');
+  status.textContent = '⚙️ Запускаем ETL...';
+  const res = await fetch('/run_all');
+  const data = await res.json();
+  status.textContent = data.status === '✅ All ETL jobs executed'
+    ? '✅ Данные обновлены'
+    : '❌ Ошибка при обновлении';
+  await loadChartData();
+  await loadWeatherChart();
+  await loadTrendChart();
+});
+
+// 6️⃣ Инициализация
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadFilters();
+  await loadChartData();
+  await loadWeatherChart();
+  await loadTrendChart();
+
+  document.getElementById('region-select').addEventListener('change', loadChartData);
+  document.getElementById('product-select').addEventListener('change', loadChartData);
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    document.getElementById('region-select').value = '';
+    document.getElementById('product-select').value = '';
+    loadChartData();
+  });
+});
+</script>
+
+{% endblock %}

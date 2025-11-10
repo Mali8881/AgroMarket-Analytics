@@ -1,0 +1,19 @@
+{
+  "last_updated": "2025-11-01",
+  "products": ["Wheat", "Potato", "Rice", "Corn"],
+  "regions": ["Chui", "Osh", "Talas", "Naryn", "Issyk-Kul"],
+  "region_prices": [
+    {"region": "Chui", "avg_price": 23.5},
+    {"region": "Osh", "avg_price": 25.1},
+    {"region": "Naryn", "avg_price": 21.9}
+  ],
+  "forecasts": [
+    {"product": "Wheat", "region": "Chui", "forecast_price": 24.0},
+    {"product": "Potato", "region": "Osh", "forecast_price": 26.3}
+  ],
+  "weather": {
+    "temperature": "15°C",
+    "rainfall": "2mm",
+    "humidity": "60%"
+  }
+}
